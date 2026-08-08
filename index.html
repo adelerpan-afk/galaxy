@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galaxy Controller - 16:9</title>
+  <style>
+    /* reset & base */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: #0b0b12;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      color: #e0e0e0;
+      padding: 20px;
+    }
+
+    /* Galaxy wrapper with fixed 16:9 aspect ratio */
+    .galaxy-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 1200px;
+      aspect-ratio: 16 / 9;
+      background: #0b0b12;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+    }
+    .galaxy-wrapper canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 24px;
+    }
+
+    /* ---- Settings Panel (overlay) ---- */
+    .settings-panel {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 300px;
+      max-height: calc(100% - 40px);
+      overflow-y: auto;
+      background: rgba(20, 22, 32, 0.85);
+      backdrop-filter: blur(16px);
+      border-radius: 20px;
+      padding: 22px 20px 26px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.15) transparent;
+      z-index: 10;
+    }
+    .settings-panel::-webkit-scrollbar {
+      width: 4px;
+    }
+    .settings-panel::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.2);
+      border-radius: 8px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .panel-header h2 {
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      color: #fff;
+    }
+    .panel-toggle {
+      background: rgba(255,255,255,0.06);
+      border: none;
+      color: #aaa;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 18px;
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .panel-toggle:hover {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+    }
+
+    .section {
+      margin-bottom: 20px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: rgba(255,255,255,0.35);
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      padding-bottom: 6px;
+    }
+
+    .control-group {
+      margin-bottom: 14px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: rgba(255,255,255,0.75);
+      margin-bottom: 4px;
+    }
+    .control-label .value {
+      color: #fff;
+      font-weight: 500;
+      background: rgba(255,255,255,0.06);
+      padding: 0 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      min-width: 32px;
+      text-align: center;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.15);
+      outline: none;
+      transition: background 0.2s;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #7b8cff;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(123, 140, 255, 0.3);
+      border: 2px solid rgba(255,255,255,0.2);
+      transition: 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: #8f9eff;
+      transform: scale(1.1);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #7b8cff;
+      cursor: pointer;
+      border: none;
+    }
+
+    /* Toggle switch */
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+    }
+    .toggle-row span {
+      font-size: 13px;
+      color: rgba(255,255,255,0.75);
+    }
+    .toggle-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background 0.25s;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .toggle-switch.active {
+      background: #7b8cff;
+      border-color: #7b8cff;
+    }
+    .toggle-switch .knob {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+    .toggle-switch.active .knob {
+      transform: translateX(20px);
+    }
+
+    .error-banner {
+      background: rgba(255, 70, 70, 0.15);
+      border: 1px solid rgba(255, 70, 70, 0.25);
+      color: #ff8a8a;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-top: 12px;
+      display: none;
+    }
+    .error-banner.show {
+      display: block;
+    }
+
+    /* responsive */
+    @media (max-width: 720px) {
+      .settings-panel {
+        top: 12px;
+        right: 12px;
+        width: 260px;
+        padding: 16px 14px 20px;
+        max-height: calc(100% - 24px);
+      }
+      .panel-header h2 {
+        font-size: 16px;
+      }
+    }
+    @media (max-width: 480px) {
+      .settings-panel {
+        width: 220px;
+        right: 8px;
+        top: 8px;
+        padding: 12px 10px 16px;
+        border-radius: 14px;
+      }
+      .control-label {
+        font-size: 11px;
+      }
+      input[type="range"] {
+        height: 3px;
+      }
+      .toggle-switch {
+        width: 36px;
+        height: 20px;
+      }
+      .toggle-switch .knob {
+        width: 14px;
+        height: 14px;
+        top: 2px;
+        left: 2px;
+      }
+      .toggle-switch.active .knob {
+        transform: translateX(16px);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="galaxy-wrapper" id="galaxyWrapper">
+    <!-- Settings panel overlay -->
+    <div class="settings-panel" id="settingsPanel">
+      <div class="panel-header">
+        <h2>✦ Galaxy</h2>
+        <button class="panel-toggle" id="panelToggle" aria-label="Toggle panel">−</button>
+      </div>
+
+      <!-- Error banner -->
+      <div class="error-banner" id="errorBanner"></div>
+
+      <!-- VISUAL -->
+      <div class="section">
+        <div class="section-title">Visual</div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Density</span>
+            <span class="value" id="densityVal">1.0</span>
+          </div>
+          <input type="range" id="density" min="0.2" max="3.0" step="0.05" value="1.0" />
+        </div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Hue Shift</span>
+            <span class="value" id="hueShiftVal">140</span>
+          </div>
+          <input type="range" id="hueShift" min="0" max="360" step="1" value="140" />
+        </div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Saturation</span>
+            <span class="value" id="saturationVal">0.0</span>
+          </div>
+          <input type="range" id="saturation" min="0" max="1.0" step="0.01" value="0.0" />
+        </div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Glow Intensity</span>
+            <span class="value" id="glowIntensityVal">0.3</span>
+          </div>
+          <input type="range" id="glowIntensity" min="0.0" max="1.0" step="0.01" value="0.3" />
+        </div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Twinkle Intensity</span>
+            <span class="value" id="twinkleIntensityVal">0.3</span>
+          </div>
+          <input type="range" id="twinkleIntensity" min="0.0" max="1.0" step="0.01" value="0.3" />
+        </div>
+      </div>
+
+      <!-- MOTION -->
+      <div class="section">
+        <div class="section-title">Motion</div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Speed</span>
+            <span class="value" id="speedVal">1.0</span>
+          </div>
+          <input type="range" id="speed" min="0.0" max="3.0" step="0.05" value="1.0" />
+        </div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Star Speed</span>
+            <span class="value" id="starSpeedVal">0.5</span>
+          </div>
+          <input type="range" id="starSpeed" min="0.0" max="2.0" step="0.05" value="0.5" />
+        </div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Rotation Speed</span>
+            <span class="value" id="rotationSpeedVal">0.1</span>
+          </div>
+          <input type="range" id="rotationSpeed" min="0.0" max="0.8" step="0.01" value="0.1" />
+        </div>
+        <div class="control-group">
+          <div class="toggle-row">
+            <span>Disable Animation</span>
+            <div class="toggle-switch" id="disableAnimationToggle">
+              <div class="knob"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LAYOUT -->
+      <div class="section">
+        <div class="section-title">Layout</div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Focal X</span>
+            <span class="value" id="focalXVal">0.50</span>
+          </div>
+          <input type="range" id="focalX" min="0.0" max="1.0" step="0.01" value="0.5" />
+        </div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Focal Y</span>
+            <span class="value" id="focalYVal">0.50</span>
+          </div>
+          <input type="range" id="focalY" min="0.0" max="1.0" step="0.01" value="0.5" />
+        </div>
+        <div class="control-group">
+          <div class="toggle-row">
+            <span>Transparent BG</span>
+            <div class="toggle-switch active" id="transparentToggle">
+              <div class="knob"></div>
+            </div>
+          </div>
+        </div>
+        <div class="control-group">
+          <div class="control-label">
+            <span>Auto Center Repulsion</span>
+            <span class="value" id="autoCenterRepulsionVal">0.0</span>
+          </div>
+          <input type="range" id="autoCenterRepulsion" min="0.0" max="2.0" step="0.05" value="0.0" />
+        </div>
+      </div>
+
+      <!-- MOUSE -->
+      <div class="section">
+        <div class="section-title">Mouse</div>
+        <div class="control-group">
+          <div class="toggle-row">
+            <span>Mouse Interaction</span>
+            <div class="toggle-switch active" id="mouseInteractionToggle">
+              <div class="knob"></div>
+            </div>
+          </div>
+        </div>
+        <div class="control-group" id="mouseRepulsionGroup">
+          <div class="toggle-row">
+            <span>Repulsion (vs. Pan)</span>
+            <div class="toggle-switch active" id="mouseRepulsionToggle">
+              <div class="knob"></div>
+            </div>
+          </div>
+        </div>
+        <div class="control-group" id="repulsionStrengthGroup">
+          <div class="control-label">
+            <span>Repulsion Strength</span>
+            <span class="value" id="repulsionStrengthVal">2.0</span>
+          </div>
+          <input type="range" id="repulsionStrength" min="0.0" max="6.0" step="0.1" value="2.0" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    // ----------------------------------------------
+    // 1. Import Three.js and Galaxy
+    // ----------------------------------------------
+    import * as THREE from 'three';
+
+    // ---- Shaders (copied from original) ----
+    const vertexShader = `
+        attribute vec2 uv;
+        attribute vec2 position;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position, 0.0, 1.0);
+        }
+      `;
+
+    const fragmentShader = `
+        precision highp float;
+        uniform float uTime;
+        uniform vec3 uResolution;
+        uniform vec2 uFocal;
+        uniform vec2 uRotation;
+        uniform float uStarSpeed;
+        uniform float uDensity;
+        uniform float uHueShift;
+        uniform float uSpeed;
+        uniform vec2 uMouse;
+        uniform float uGlowIntensity;
+        uniform float uSaturation;
+        uniform bool uMouseRepulsion;
+        uniform float uTwinkleIntensity;
+        uniform float uRotationSpeed;
+        uniform float uRepulsionStrength;
+        uniform float uMouseActiveFactor;
+        uniform float uAutoCenterRepulsion;
+        uniform bool uTransparent;
+        varying vec2 vUv;
+        #define NUM_LAYER 4.0
+        #define STAR_COLOR_CUTOFF 0.2
+        #define MAT45 mat2(0.7071, -0.7071, 0.7071, 0.7071)
+        #define PERIOD 3.0
+        float Hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float tri(float x) {
+          return abs(fract(x) * 2.0 - 1.0);
+        }
+        float tris(float x) {
+          float t = fract(x);
+          return 1.0 - smoothstep(0.0, 1.0, abs(2.0 * t - 1.0));
+        }
+        float trisn(float x) {
+          float t = fract(x);
+          return 2.0 * (1.0 - smoothstep(0.0, 1.0, abs(2.0 * t - 1.0))) - 1.0;
+        }
+        vec3 hsv2rgb(vec3 c) {
+          vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+          vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+          return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+        }
+        float Star(vec2 uv, float flare) {
+          float d = length(uv);
+          float m = (0.05 * uGlowIntensity) / d;
+          float rays = smoothstep(0.0, 1.0, 1.0 - abs(uv.x * uv.y * 1000.0));
+          m += rays * flare * uGlowIntensity;
+          uv *= MAT45;
+          rays = smoothstep(0.0, 1.0, 1.0 - abs(uv.x * uv.y * 1000.0));
+          m += rays * 0.3 * flare * uGlowIntensity;
+          m *= smoothstep(1.0, 0.2, d);
+          return m;
+        }
+        vec3 StarLayer(vec2 uv) {
+          vec3 col = vec3(0.0);
+          vec2 gv = fract(uv) - 0.5;
+          vec2 id = floor(uv);
+          for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+              vec2 offset = vec2(float(x), float(y));
+              vec2 si = id + vec2(float(x), float(y));
+              float seed = Hash21(si);
+              float size = fract(seed * 345.32);
+              float glossLocal = tri(uStarSpeed / (PERIOD * seed + 1.0));
+              float flareSize = smoothstep(0.9, 1.0, size) * glossLocal;
+              float red = smoothstep(STAR_COLOR_CUTOFF, 1.0, Hash21(si + 1.0)) + STAR_COLOR_CUTOFF;
+              float blu = smoothstep(STAR_COLOR_CUTOFF, 1.0, Hash21(si + 3.0)) + STAR_COLOR_CUTOFF;
+              float grn = min(red, blu) * seed;
+              vec3 base = vec3(red, grn, blu);
+              float hue = atan(base.g - base.r, base.b - base.r) / (2.0 * 3.14159) + 0.5;
+              hue = fract(hue + uHueShift / 360.0);
+              float sat = length(base - vec3(dot(base, vec3(0.299, 0.587, 0.114)))) * uSaturation;
+              float val = max(max(base.r, base.g), base.b);
+              base = hsv2rgb(vec3(hue, sat, val));
+              vec2 pad = vec2(tris(seed * 34.0 + uTime * uSpeed / 10.0), tris(seed * 38.0 + uTime * uSpeed / 30.0)) - 0.5;
+              float star = Star(gv - offset - pad, flareSize);
+              vec3 color = base;
+              float twinkle = trisn(uTime * uSpeed + seed * 6.2831) * 0.5 + 1.0;
+              twinkle = mix(1.0, twinkle, uTwinkleIntensity);
+              star *= twinkle;
+              col += star * size * color;
+            }
+          }
+          return col;
+        }
+        void main() {
+          vec2 focalPx = uFocal * uResolution.xy;
+          vec2 uv = (vUv * uResolution.xy - focalPx) / uResolution.y;
+          vec2 mouseNorm = uMouse - vec2(0.5);
+          if (uAutoCenterRepulsion > 0.0) {
+            vec2 centerUV = vec2(0.0, 0.0);
+            float centerDist = length(uv - centerUV);
+            vec2 repulsion = normalize(uv - centerUV) * (uAutoCenterRepulsion / (centerDist + 0.1));
+            uv += repulsion * 0.05;
+          } else if (uMouseRepulsion) {
+            vec2 mousePosUV = (uMouse * uResolution.xy - focalPx) / uResolution.y;
+            float mouseDist = length(uv - mousePosUV);
+            vec2 repulsion = normalize(uv - mousePosUV) * (uRepulsionStrength / (mouseDist + 0.1));
+            uv += repulsion * 0.05 * uMouseActiveFactor;
+          } else {
+            vec2 mouseOffset = mouseNorm * 0.1 * uMouseActiveFactor;
+            uv += mouseOffset;
+          }
+          float autoRotAngle = uTime * uRotationSpeed;
+          mat2 autoRot = mat2(cos(autoRotAngle), -sin(autoRotAngle), sin(autoRotAngle), cos(autoRotAngle));
+          uv = autoRot * uv;
+          uv = mat2(uRotation.x, -uRotation.y, uRotation.y, uRotation.x) * uv;
+          vec3 col = vec3(0.0);
+          for (float i = 0.0; i < 1.0; i += 1.0 / NUM_LAYER) {
+            float depth = fract(i + uStarSpeed * uSpeed);
+            float scale = mix(20.0 * uDensity, 0.5 * uDensity, depth);
+            float fade = depth * smoothstep(1.0, 0.9, depth);
+            col += StarLayer(uv * scale + i * 453.32) * fade;
+          }
+          if (uTransparent) {
+            float alpha = length(col);
+            alpha = smoothstep(0.0, 0.3, alpha);
+            alpha = min(alpha, 1.0);
+            gl_FragColor = vec4(col, alpha);
+          } else {
+            gl_FragColor = vec4(col, 1.0);
+          }
+        }
+      `;
+
+    // ---- Galaxy class (with mouse interaction toggle) ----
+    class Galaxy {
+      constructor({
+        container,
+        focal = [0.5, 0.5],
+        rotation = [1.0, 0.0],
+        starSpeed = 0.5,
+        density = 1.0,
+        hueShift = 140.0,
+        disableAnimation = false,
+        speed = 1.0,
+        mouseInteraction = true,
+        glowIntensity = 0.3,
+        saturation = 0.0,
+        mouseRepulsion = true,
+        repulsionStrength = 2.0,
+        twinkleIntensity = 0.3,
+        rotationSpeed = 0.1,
+        autoCenterRepulsion = 0.0,
+        transparent = true,
+      } = {}) {
+        this.container = container;
+        this.params = {
+          focal,
+          rotation,
+          starSpeed,
+          density,
+          hueShift,
+          disableAnimation,
+          speed,
+          mouseInteraction,
+          glowIntensity,
+          saturation,
+          mouseRepulsion,
+          repulsionStrength,
+          twinkleIntensity,
+          rotationSpeed,
+          autoCenterRepulsion,
+          transparent,
+        };
+
+        this.targetMousePos = { x: 0.5, y: 0.5 };
+        this.smoothMousePos = { x: 0.5, y: 0.5 };
+        this.targetMouseActive = 0;
+        this.smoothMouseActive = 0;
+        this.mouseListenersBound = false;
+
+        this._init();
+      }
+
+      _init() {
+        const { container, params } = this;
+
+        const renderer = new THREE.WebGLRenderer({
+          alpha: params.transparent,
+          premultipliedAlpha: false,
+          antialias: true,
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setClearColor(0x000000, params.transparent ? 0 : 1);
+        this.renderer = renderer;
+
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array([-1, -1, 3, -1, -1, 3]);
+        const uvs = new Float32Array([0, 0, 2, 0, 0, 2]);
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 2));
+        geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        this.geometry = geometry;
+
+        const uniforms = {
+          uTime: { value: 0 },
+          uResolution: { value: new THREE.Vector3(1, 1, 1) },
+          uFocal: { value: new THREE.Vector2(...params.focal) },
+          uRotation: { value: new THREE.Vector2(...params.rotation) },
+          uStarSpeed: { value: params.starSpeed },
+          uDensity: { value: params.density },
+          uHueShift: { value: params.hueShift },
+          uSpeed: { value: params.speed },
+          uMouse: { value: new THREE.Vector2(0.5, 0.5) },
+          uGlowIntensity: { value: params.glowIntensity },
+          uSaturation: { value: params.saturation },
+          uMouseRepulsion: { value: params.mouseRepulsion },
+          uTwinkleIntensity: { value: params.twinkleIntensity },
+          uRotationSpeed: { value: params.rotationSpeed },
+          uRepulsionStrength: { value: params.repulsionStrength },
+          uMouseActiveFactor: { value: 0 },
+          uAutoCenterRepulsion: { value: params.autoCenterRepulsion },
+          uTransparent: { value: params.transparent },
+        };
+        this.uniforms = uniforms;
+
+        const material = new THREE.RawShaderMaterial({
+          vertexShader,
+          fragmentShader,
+          uniforms,
+          transparent: params.transparent,
+          depthWrite: false,
+          depthTest: false,
+        });
+        this.material = material;
+
+        const mesh = new THREE.Mesh(geometry, material);
+        this.mesh = mesh;
+
+        const scene = new THREE.Scene();
+        scene.add(mesh);
+        this.scene = scene;
+
+        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        this.camera = camera;
+
+        this._resize();
+        window.addEventListener('resize', this._resize.bind(this));
+
+        container.appendChild(renderer.domElement);
+
+        // Manage mouse listeners based on initial setting
+        this.setMouseInteraction(params.mouseInteraction);
+
+        this._animate();
+      }
+
+      _resize = () => {
+        const rect = this.container.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        const dpr = Math.min(window.devicePixelRatio, 2);
+        const cw = Math.floor(w * dpr);
+        const ch = Math.floor(h * dpr);
+        this.renderer.setSize(cw, ch, false);
+        this.renderer.domElement.style.width = '100%';
+        this.renderer.domElement.style.height = '100%';
+        this.uniforms.uResolution.value.set(cw, ch, cw / ch);
+      };
+
+      // ---- Mouse handling with enable/disable ----
+      _bindMouseEvents() {
+        if (this.mouseListenersBound) return;
+        const container = this.container;
+        container.addEventListener('mousemove', this._onMouseMove);
+        container.addEventListener('mouseleave', this._onMouseLeave);
+        container.addEventListener('touchmove', this._onTouchMove, { passive: true });
+        container.addEventListener('touchend', this._onTouchEnd, { passive: true });
+        this.mouseListenersBound = true;
+      }
+
+      _unbindMouseEvents() {
+        if (!this.mouseListenersBound) return;
+        const container = this.container;
+        container.removeEventListener('mousemove', this._onMouseMove);
+        container.removeEventListener('mouseleave', this._onMouseLeave);
+        container.removeEventListener('touchmove', this._onTouchMove);
+        container.removeEventListener('touchend', this._onTouchEnd);
+        this.mouseListenersBound = false;
+        // Reset mouse active factor
+        this.targetMouseActive = 0;
+        this.smoothMouseActive = 0;
+        this.uniforms.uMouseActiveFactor.value = 0;
+      }
+
+      setMouseInteraction(enabled) {
+        this.params.mouseInteraction = enabled;
+        if (enabled) {
+          this._bindMouseEvents();
+        } else {
+          this._unbindMouseEvents();
+        }
+      }
+
+      _onMouseMove = (e) => {
+        const rect = this.container.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width;
+        const y = 1.0 - (e.clientY - rect.top) / rect.height;
+        this.targetMousePos = { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+        this.targetMouseActive = 1.0;
+      };
+
+      _onMouseLeave = () => {
+        this.targetMouseActive = 0.0;
+      };
+
+      _onTouchMove = (e) => {
+        const touch = e.touches[0];
+        if (!touch) return;
+        const rect = this.container.getBoundingClientRect();
+        const x = (touch.clientX - rect.left) / rect.width;
+        const y = 1.0 - (touch.clientY - rect.top) / rect.height;
+        this.targetMousePos = { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+        this.targetMouseActive = 1.0;
+      };
+
+      _onTouchEnd = () => {
+        this.targetMouseActive = 0.0;
+      };
+
+      _animate = () => {
+        if (!this.renderer) return;
+        requestAnimationFrame(this._animate);
+
+        const now = performance.now() / 1000;
+        if (!this.params.disableAnimation) {
+          this.uniforms.uTime.value = now;
+          this.uniforms.uStarSpeed.value = (now * this.params.starSpeed) / 10.0;
+        }
+
+        // Only update mouse if interaction is enabled
+        if (this.params.mouseInteraction) {
+          const lerp = 0.05;
+          this.smoothMousePos.x += (this.targetMousePos.x - this.smoothMousePos.x) * lerp;
+          this.smoothMousePos.y += (this.targetMousePos.y - this.smoothMousePos.y) * lerp;
+          this.smoothMouseActive += (this.targetMouseActive - this.smoothMouseActive) * lerp;
+          this.uniforms.uMouse.value.x = this.smoothMousePos.x;
+          this.uniforms.uMouse.value.y = this.smoothMousePos.y;
+          this.uniforms.uMouseActiveFactor.value = this.smoothMouseActive;
+        } else {
+          // Keep mouse at center and inactive
+          this.uniforms.uMouse.value.x = 0.5;
+          this.uniforms.uMouse.value.y = 0.5;
+          this.uniforms.uMouseActiveFactor.value = 0;
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      };
+
+      setParams(params) {
+        Object.assign(this.params, params);
+        if (params.focal) this.uniforms.uFocal.value.set(...params.focal);
+        if (params.rotation) this.uniforms.uRotation.value.set(...params.rotation);
+        if (params.starSpeed !== undefined) this.uniforms.uStarSpeed.value = params.starSpeed;
+        if (params.density !== undefined) this.uniforms.uDensity.value = params.density;
+        if (params.hueShift !== undefined) this.uniforms.uHueShift.value = params.hueShift;
+        if (params.speed !== undefined) this.uniforms.uSpeed.value = params.speed;
+        if (params.glowIntensity !== undefined) this.uniforms.uGlowIntensity.value = params.glowIntensity;
+        if (params.saturation !== undefined) this.uniforms.uSaturation.value = params.saturation;
+        if (params.mouseRepulsion !== undefined) this.uniforms.uMouseRepulsion.value = params.mouseRepulsion;
+        if (params.twinkleIntensity !== undefined) this.uniforms.uTwinkleIntensity.value = params.twinkleIntensity;
+        if (params.rotationSpeed !== undefined) this.uniforms.uRotationSpeed.value = params.rotationSpeed;
+        if (params.repulsionStrength !== undefined) this.uniforms.uRepulsionStrength.value = params.repulsionStrength;
+        if (params.autoCenterRepulsion !== undefined) this.uniforms.uAutoCenterRepulsion.value = params
+          .autoCenterRepulsion;
+        if (params.transparent !== undefined) {
+          this.uniforms.uTransparent.value = params.transparent;
+          this.material.transparent = params.transparent;
+          this.renderer.setClearColor(0x000000, params.transparent ? 0 : 1);
+        }
+        if (params.disableAnimation !== undefined) this.params.disableAnimation = params.disableAnimation;
+        if (params.mouseInteraction !== undefined) {
+          this.setMouseInteraction(params.mouseInteraction);
+        }
+      }
+
+      destroy() {
+        window.removeEventListener('resize', this._resize);
+        this._unbindMouseEvents();
+        this.renderer.dispose();
+        this.geometry.dispose();
+        this.material.dispose();
+        if (this.container) {
+          this.container.innerHTML = '';
+        }
+      }
+    }
+
+    // ----------------------------------------------
+    // 2. UI Controller
+    // ----------------------------------------------
+    const wrapper = document.getElementById('galaxyWrapper');
+
+    const galaxy = new Galaxy({
+      container: wrapper,
+      focal: [0.5, 0.5],
+      rotation: [1.0, 0.0],
+      starSpeed: 0.5,
+      density: 1.0,
+      hueShift: 140,
+      disableAnimation: false,
+      speed: 1.0,
+      mouseInteraction: true,
+      glowIntensity: 0.3,
+      saturation: 0.0,
+      mouseRepulsion: true,
+      repulsionStrength: 2.0,
+      twinkleIntensity: 0.3,
+      rotationSpeed: 0.1,
+      autoCenterRepulsion: 0.0,
+      transparent: true,
+    });
+
+    // State
+    const state = {
+      density: 1.0,
+      hueShift: 140,
+      saturation: 0.0,
+      glowIntensity: 0.3,
+      twinkleIntensity: 0.3,
+      speed: 1.0,
+      starSpeed: 0.5,
+      rotationSpeed: 0.1,
+      disableAnimation: false,
+      focalX: 0.5,
+      focalY: 0.5,
+      transparent: true,
+      autoCenterRepulsion: 0.0,
+      mouseInteraction: true,
+      mouseRepulsion: true,
+      repulsionStrength: 2.0,
+    };
+
+    function applyState() {
+      try {
+        const params = {
+          density: state.density,
+          hueShift: state.hueShift,
+          saturation: state.saturation,
+          glowIntensity: state.glowIntensity,
+          twinkleIntensity: state.twinkleIntensity,
+          speed: state.speed,
+          starSpeed: state.starSpeed,
+          rotationSpeed: state.rotationSpeed,
+          disableAnimation: state.disableAnimation,
+          focal: [state.focalX, state.focalY],
+          transparent: state.transparent,
+          autoCenterRepulsion: state.autoCenterRepulsion,
+          mouseInteraction: state.mouseInteraction,
+          mouseRepulsion: state.mouseRepulsion,
+          repulsionStrength: state.repulsionStrength,
+        };
+        galaxy.setParams(params);
+        hideError();
+      } catch (err) {
+        showError(`Update error: ${err.message}`);
+        console.error(err);
+      }
+    }
+
+    const errorBanner = document.getElementById('errorBanner');
+
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.classList.add('show');
+    }
+
+    function hideError() {
+      errorBanner.classList.remove('show');
+    }
+
+    // ---- Binding helpers ----
+    function bindRange(id, stateKey, displayId, transform = v => v) {
+      const input = document.getElementById(id);
+      const display = document.getElementById(displayId);
+      if (!input) return;
+      input.addEventListener('input', () => {
+        let val = parseFloat(input.value);
+        const min = parseFloat(input.min);
+        const max = parseFloat(input.max);
+        if (!isNaN(min) && !isNaN(max)) val = Math.min(max, Math.max(min, val));
+        state[stateKey] = val;
+        if (display) display.textContent = transform(val);
+        applyState();
+      });
+      state[stateKey] = parseFloat(input.value);
+      if (display) display.textContent = transform(state[stateKey]);
+    }
+
+    function bindToggle(id, stateKey) {
+      const toggle = document.getElementById(id);
+      if (!toggle) return;
+      toggle.addEventListener('click', () => {
+        const active = toggle.classList.toggle('active');
+        state[stateKey] = active;
+        applyState();
+      });
+      if (state[stateKey]) {
+        toggle.classList.add('active');
+      } else {
+        toggle.classList.remove('active');
+      }
+    }
+
+    // Visual
+    bindRange('density', 'density', 'densityVal');
+    bindRange('hueShift', 'hueShift', 'hueShiftVal');
+    bindRange('saturation', 'saturation', 'saturationVal');
+    bindRange('glowIntensity', 'glowIntensity', 'glowIntensityVal');
+    bindRange('twinkleIntensity', 'twinkleIntensity', 'twinkleIntensityVal');
+
+    // Motion
+    bindRange('speed', 'speed', 'speedVal');
+    bindRange('starSpeed', 'starSpeed', 'starSpeedVal');
+    bindRange('rotationSpeed', 'rotationSpeed', 'rotationSpeedVal');
+    bindToggle('disableAnimationToggle', 'disableAnimation');
+
+    // Layout
+    bindRange('focalX', 'focalX', 'focalXVal', v => v.toFixed(2));
+    bindRange('focalY', 'focalY', 'focalYVal', v => v.toFixed(2));
+    bindToggle('transparentToggle', 'transparent');
+    bindRange('autoCenterRepulsion', 'autoCenterRepulsion', 'autoCenterRepulsionVal');
+
+    // Mouse
+    bindToggle('mouseInteractionToggle', 'mouseInteraction');
+    bindToggle('mouseRepulsionToggle', 'mouseRepulsion');
+    bindRange('repulsionStrength', 'repulsionStrength', 'repulsionStrengthVal');
+
+    // ---- Panel toggle ----
+    const panel = document.getElementById('settingsPanel');
+    const panelToggleBtn = document.getElementById('panelToggle');
+    let panelVisible = true;
+    panelToggleBtn.addEventListener('click', () => {
+      panelVisible = !panelVisible;
+      panel.style.transform = panelVisible ? 'translateX(0)' : 'translateX(calc(100% + 30px))';
+      panel.style.opacity = panelVisible ? '1' : '0';
+      panelToggleBtn.textContent = panelVisible ? '−' : '+';
+    });
+
+    // ---- Resize observer for galaxy wrapper (16:9 maintained by CSS) ----
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => galaxy._resize());
+      ro.observe(wrapper);
+    }
+
+    // ---- Info ----
+    const info = document.createElement('div');
+    info.style.cssText = `
+        position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+        color: rgba(255,255,255,0.2); font-size: 13px; pointer-events: none;
+        background: rgba(0,0,0,0.3); padding: 6px 16px; border-radius: 30px;
+        backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.04);
+        font-weight: 300; letter-spacing: 0.3px;
+        white-space: nowrap;
+      `;
+    info.textContent = '✦ settings panel · move mouse to interact';
+    wrapper.appendChild(info);
+
+    console.log('🌌 Galaxy with 16:9 aspect ratio & fixed mouse toggle.');
+  </script>
+</body>
+</html>
